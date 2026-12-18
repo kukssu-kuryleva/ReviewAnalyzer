@@ -13,8 +13,8 @@ from openpyxl.utils.exceptions import InvalidFileException
 from werkzeug.datastructures import FileStorage
 from werkzeug.exceptions import RequestEntityTooLarge
 
-from analyzer import ASPECTS, SENTIMENTS, AnalysisResult, ReviewAnalyzer
-from split_reviews import TRAIN_FILE
+from ml.analyzer import ASPECTS, SENTIMENTS, AnalysisResult, ReviewAnalyzer
+from ml.split_reviews import TRAIN_FILE
 
 
 TEXT_COLUMNS = {"text", "отзыв", "текст", "текст отзыва"}
