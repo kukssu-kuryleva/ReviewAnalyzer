@@ -6,7 +6,7 @@ from random import Random
 from typing import TypedDict
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-SOURCE = PROJECT_ROOT / "data" / "processed" / "yandex_reviews_absa.json"
+SOURCE = PROJECT_ROOT / "data" / "yandex_reviews_absa.json"
 SPLIT_DIR = PROJECT_ROOT / "data" / "splits"
 TRAIN_FILE = SPLIT_DIR / "train.json"
 
