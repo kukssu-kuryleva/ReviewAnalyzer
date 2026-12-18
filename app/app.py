@@ -110,7 +110,7 @@ def create_app() -> Flask:
     # Обучаем модели один раз при запуске. Все запросы используют этот экземпляр.
     analyzer = ReviewAnalyzer(TRAIN_FILE)
     from pathlib import Path
-    
+    app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
     app.config["MAX_FORM_MEMORY_SIZE"] = 8 * 1024 * 1024
 
