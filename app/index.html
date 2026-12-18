@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Анализатор отзывов</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Анализатор отзывов</h1>
+      <p>Оцените настроение гостей и узнайте, что они чаще всего хвалят или критикуют.</p>
+    </header>
+
+    <form method="post" enctype="multipart/form-data">
+      <div>
+        <label for="text">Текст отзывов</label>
+        <textarea id="text" name="text" rows="5">{{ text }}</textarea>
+        <label for="mode" class="visually-hidden">Формат введённого текста</label>
+        <select id="mode" name="mode">
+          <option value="single"{% if mode == 'single' %} selected{% endif %}>Один отзыв</option>
+          <option value="lines"{% if mode == 'lines' %} selected{% endif %}>По отзыву на строку</option>
+        </select>
+      </div>
+      <div>
+        <label for="reviews">Загрузить файл</label>
+        <input id="reviews" name="reviews" type="file" accept=".txt,.csv,.json,.xlsx"
+               aria-describedby="formats">
+        <p id="formats" class="hint">TXT, CSV, JSON или XLSX. В таблице нужен столбец «Текст отзыва» или «text».</p>
+      </div>
+      {% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
+      <button type="submit">Анализировать</button>
+    </form>
+
+    {% if result %}
+      <section aria-labelledby="overall">
+        <h2 id="overall">Общая тональность</h2>
+        <p>Отзывов обработано: {{ result.total }}</p>
+        <dl class="stats">
+          {% for key, label in sentiments.items() %}
+            {% set count = result.overall[key] %}
+            <div class="{{ key | lower }}">
+              <dt>{{ label }}</dt>
+              <dd>{{ count }} <span>{{ "%.1f" | format(count * 100 / result.total) }}%</span></dd>
+            </div>
+          {% endfor %}
+        </dl>
+      </section>
+
+      <section aria-labelledby="problems">
+        <h2 id="problems">Повторяющиеся проблемы</h2>
+        {% if result.problems %}
+          <ul class="problems">
+            {% for topic in result.problems %}
+              <li><span>{{ topic.name }}</span><strong>{{ topic.sentiments.Negative }}</strong></li>
+            {% endfor %}
+          </ul>
+          <p class="hint">Число отзывов с негативным упоминанием темы.</p>
+        {% else %}
+          <p>Тем с негативными упоминаниями в двух или более отзывах нет.</p>
+        {% endif %}
+      </section>
+
+      <section aria-labelledby="topics">
+        <h2 id="topics">Темы по частоте упоминания</h2>
+        {% if result.topics %}
+          <div class="table-wrap">
+            <table aria-describedby="topic-counts">
+              <thead>
+                <tr>
+                  <th scope="col">Тема</th>
+                  <th scope="col">Отзывов</th>
+                  <th scope="col">Похвала</th>
+                  <th scope="col">Нейтрально</th>
+                  <th scope="col">Жалобы</th>
+                </tr>
+              </thead>
+              <tbody>
+              {% for topic in result.topics %}
+                <tr>
+                  <th scope="row">{{ topic.name }}</th>
+                  <td>{{ topic.total }}</td>
+                  {% for key in sentiments %}<td>{{ topic.sentiments[key] }}</td>{% endfor %}
+                </tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <p id="topic-counts" class="hint">Один отзыв может одновременно хвалить и критиковать одну тему.</p>
+        {% else %}
+          <p>Модель не смогла выделить темы.</p>
+        {% endif %}
+      </section>
+
+      <section aria-labelledby="reviews-title">
+        <h2 id="reviews-title">Прогнозы по отзывам</h2>
+        {% if result.total > result.reviews | length %}
+          <p class="hint">Показаны первые {{ result.reviews | length }} отзывов. Сводка учитывает все отзывы.</p>
+        {% endif %}
+        <ol class="reviews">
+          {% for review, sentiment, pairs in result.reviews %}
+            <li>
+              <details>
+                <summary>Отзыв {{ loop.index }} <span class="{{ sentiment | lower }}">{{ sentiments[sentiment] }}</span></summary>
+                <p class="review-text">{{ review }}</p>
+                {% if pairs %}
+                  <ul>
+                    {% for aspect, polarity in pairs %}
+                      <li>{{ aspects[aspect] }} · {{ sentiments[polarity] | lower }}</li>
+                    {% endfor %}
+                  </ul>
+                {% endif %}
+              </details>
+            </li>
+          {% endfor %}
+        </ol>
+      </section>
+    {% endif %}
+  </main>
+</body>
+</html>
