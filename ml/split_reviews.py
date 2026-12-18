@@ -1,28 +1,24 @@
 """Воспроизводимое разбиение размеченных отзывов на три выборки."""
-
 import json
 from collections import defaultdict
 from pathlib import Path
 from random import Random
 from typing import TypedDict
 
-
-ROOT = Path(__file__).resolve().parent
-SOURCE = ROOT / "yandex_reviews_absa.json"
-SPLIT_DIR = ROOT / "data" / "splits"
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+SOURCE = PROJECT_ROOT / "data" / "yandex_reviews_absa.json"
+SPLIT_DIR = PROJECT_ROOT / "data" / "splits"
 TRAIN_FILE = SPLIT_DIR / "train.json"
 
 
 class AspectAnnotation(TypedDict):
     """Метки темы и тональности из разметки фрагмента отзыва."""
-
     label: str
     sentiment: str
 
 
 class LabeledReview(TypedDict):
     """Поля размеченного отзыва, которые используются при обучении и разбиении."""
-
     text: str
     overall_impression: str
     aspects: list[AspectAnnotation]
@@ -81,13 +77,12 @@ def split_reviews(reviews: list[LabeledReview]) -> dict[str, list[LabeledReview]
 
 def main() -> None:
     """Читает исходный JSON и записывает три файла выборок в data/splits."""
-    # Записываем исходные словари целиком, включая поля, которые модель не использует.
     reviews: list[LabeledReview] = json.loads(SOURCE.read_text(encoding="utf-8"))
     SPLIT_DIR.mkdir(parents=True, exist_ok=True)
     for name, split in split_reviews(reviews).items():
         path = SPLIT_DIR / f"{name}.json"
         path.write_text(json.dumps(split, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        print(f"{path.relative_to(ROOT)} — {len(split)} отзывов")
+        print(f"{path.relative_to(PROJECT_ROOT)} — {len(split)} отзывов")
 
 
 if __name__ == "__main__":

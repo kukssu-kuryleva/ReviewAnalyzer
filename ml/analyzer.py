@@ -10,7 +10,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.multiclass import OneVsRestClassifier
 from sklearn.preprocessing import MultiLabelBinarizer
 
-from split_reviews import LabeledReview, normalize_text
+from .split_reviews import LabeledReview, normalize_text
 
 
 SENTIMENTS = {"Positive": "Позитивная", "Neutral": "Нейтральная", "Negative": "Негативная"}
