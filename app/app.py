@@ -111,14 +111,6 @@ def create_app() -> Flask:
     analyzer = ReviewAnalyzer(TRAIN_FILE)
     from pathlib import Path
     
-    # Находим корень проекта
-    PROJECT_ROOT = Path(__file__).resolve().parent.parent
-    
-    app = Flask(
-        __name__,
-        template_folder=PROJECT_ROOT / "templates",
-        static_folder=PROJECT_ROOT / "static"
-    )
     app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
     app.config["MAX_FORM_MEMORY_SIZE"] = 8 * 1024 * 1024
 
