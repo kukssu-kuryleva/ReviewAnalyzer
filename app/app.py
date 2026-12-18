@@ -106,7 +106,7 @@ def read_upload(upload: FileStorage) -> list[str]:
 def create_app() -> Flask:
     """Обучает модели на train.json и создаёт приложение Flask."""
     if not TRAIN_FILE.exists():
-        raise FileNotFoundError("Сначала создайте выборки командой python split_reviews.py")
+        raise FileNotFoundError("Сначала создайте выборки командой python -m ml.split_reviews")
     # Обучаем модели один раз при запуске. Все запросы используют этот экземпляр.
     analyzer = ReviewAnalyzer(TRAIN_FILE)
     app = Flask(__name__)
@@ -163,5 +163,3 @@ def create_app() -> Flask:
     return app
 
 
-if __name__ == "__main__":
-    create_app().run(host="127.0.0.1", port=8000)
