@@ -13,7 +13,7 @@ from openpyxl.utils.exceptions import InvalidFileException
 from werkzeug.datastructures import FileStorage
 from werkzeug.exceptions import RequestEntityTooLarge
 
-from ml.analyzer import ASPECTS, SENTIMENTS, AnalysisResult, ReviewAnalyzer
+from Analyzer import ASPECTS, SENTIMENTS, AnalysisResult, ReviewAnalyzer
 from ml.split_reviews import TRAIN_FILE
 
 
@@ -162,5 +162,3 @@ def create_app() -> Flask:
         return page(error="Размер запроса должен быть меньше 8 МБ."), 413
 
     return app
-
-
