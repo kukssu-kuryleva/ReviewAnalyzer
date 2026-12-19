@@ -1,4 +1,4 @@
-"""Обучение моделей тональности (exp1 baseline) и подготовка сводки по отзывам."""
+"""Обучение моделей тональности (exp1 baseline + presence-фильтр аспектов)."""
 import json
 from collections import Counter
 from pathlib import Path
@@ -31,28 +31,25 @@ ASPECTS = {
     "Other": "Прочее",
 }
 
-# Аспекты, которые реально обучаются (Safety & Security исключён, как в exp1)
 ASPECTS_TO_TRAIN = [
     "Atmosphere", "Cleanliness", "Food", "Menu & Variety", "Other",
     "Portion Size", "Price & Value", "Service", "Waiting Time",
 ]
 
-# Порог вероятности: если max(p) < ASPECT_THRESHOLD, аспект считается не упомянутым
-ASPECT_THRESHOLD = 0.5
+# Порог для presence-модели: 0.5 — стандартный баланс
+PRESENCE_THRESHOLD = 0.5
 
 AspectPrediction = tuple[str, str]
 ReviewPrediction = tuple[str, str, tuple[AspectPrediction, ...]]
 
 
 class TopicSummary(TypedDict):
-    """Число отзывов по теме в целом и отдельно по каждой тональности."""
     name: str
     total: int
     sentiments: dict[str, int]
 
 
 class AnalysisResult(TypedDict):
-    """Сводка по набору отзывов и прогнозы для отображения в интерфейсе."""
     total: int
     overall: Counter[str]
     topics: list[TopicSummary]
@@ -61,13 +58,9 @@ class AnalysisResult(TypedDict):
 
 
 class ReviewAnalyzer:
-    """Предсказывает общую тональность и тональность отдельных тем (exp1 baseline)."""
-
     def __init__(self, train_file: Path) -> None:
-        """Обучает модели по aggregated_train.csv и train_marked.json."""
         train_dir = train_file.parent
 
-        # 1. Ищем aggregated_train.csv: сначала рядом с train_file, потом на уровень выше
         candidates = [
             train_dir / "aggregated_train.csv",
             train_dir.parent / "aggregated_train.csv",
@@ -88,17 +81,26 @@ class ReviewAnalyzer:
         )
         X_train = self.vectorizer.fit_transform(train_df["text"])
 
-        # 2. Обучаем отдельную модель на каждый аспект
+        self.presence_models: dict[str, LogisticRegression] = {}
         self.aspect_models: dict[str, LogisticRegression] = {}
+
         for aspect in ASPECTS_TO_TRAIN:
-            mask = train_df[aspect] != ""
-            if mask.sum() == 0:
+            mask_present = train_df[aspect] != ""
+            if mask_present.sum() == 0:
                 continue
+
+            # 1. Presence: аспект упомянут / не упомянут
+            y_presence = mask_present.astype(int).values
+            pres = LogisticRegression(max_iter=1000, class_weight="balanced")
+            pres.fit(X_train, y_presence)
+            self.presence_models[aspect] = pres
+
+            # 2. Sentiment: только на размеченных строках
             clf = LogisticRegression(max_iter=1000)
-            clf.fit(X_train[mask.values], train_df.loc[mask, aspect].values)
+            clf.fit(X_train[mask_present.values], train_df.loc[mask_present, aspect].values)
             self.aspect_models[aspect] = clf
 
-        # 3. Overall: из train_marked.json (отдельный vectorizer)
+        # Overall
         reviews = json.loads(train_file.read_text(encoding="utf-8"))
         overall_texts, overall_labels = [], []
         for r in reviews:
@@ -118,26 +120,31 @@ class ReviewAnalyzer:
         self.overall_model.fit(X_ov, overall_labels)
 
     def analyze(self, texts: list[str]) -> AnalysisResult:
-        """Возвращает сводку по всем текстам и подробности по первым 20."""
-        # Overall
         X_ov = self.vec_overall.transform(texts)
         overall_preds = self.overall_model.predict(X_ov)
 
-        # Аспекты: для каждого текста — набор пар (aspect, sentiment)
         X_aspects = self.vectorizer.transform(texts)
         all_pairs: list[tuple[AspectPrediction, ...]] = []
 
         for i in range(len(texts)):
             row = X_aspects[i:i + 1]
             pairs: list[AspectPrediction] = []
+
             for aspect, clf in self.aspect_models.items():
-                proba = clf.predict_proba(row)[0]
-                if proba.max() >= ASPECT_THRESHOLD:
-                    pred = clf.classes_[proba.argmax()]
-                    pairs.append((aspect, pred))
+                # Сначала проверяем, упомянут ли аспект вообще
+                pres_proba = self.presence_models[aspect].predict_proba(row)[0]
+                present_classes = self.presence_models[aspect].classes_
+                idx_present = list(present_classes).index(1)
+                if pres_proba[idx_present] < PRESENCE_THRESHOLD:
+                    continue
+
+                # Если упомянут — предсказываем тональность
+                sent_proba = clf.predict_proba(row)[0]
+                pred = clf.classes_[sent_proba.argmax()]
+                pairs.append((aspect, pred))
+
             all_pairs.append(tuple(pairs))
 
-        # Сводка
         overall_counts = Counter(overall_preds)
         pair_counts = Counter(pair for review_pairs in all_pairs for pair in review_pairs)
         topic_counts = Counter(
